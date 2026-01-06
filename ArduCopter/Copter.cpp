@@ -76,6 +76,7 @@
 
 #include "Copter.h"
 #include <AP_InertialSensor/AP_InertialSensor_rate_config.h>
+#include <AP_Math/AP_Math.h>
 
 #define FORCE_VERSION_H_INCLUDE
 #include "version.h"
@@ -197,6 +198,10 @@ const AP_Scheduler::Task Copter::scheduler_tasks[] = {
 #if HAL_LOGGING_ENABLED
     SCHED_TASK(loop_rate_logging, LOOP_RATE,    50,  75),
 #endif
+    //change
+    // SCHED_TASK(send_rpy_uart, 10 , 100, 200),
+    //change
+
     SCHED_TASK(one_hz_loop,            1,    100,  81),
     SCHED_TASK(ekf_check,             10,     75,  84),
     SCHED_TASK(check_vibration,       10,     50,  87),
@@ -600,6 +605,74 @@ void Copter::throttle_loop()
     update_ground_effect_detector();
     update_ekf_terrain_height_stable();
 }
+//for sending the rpy to uart
+void Copter::send_rpy_uart(){
+
+    // gcs().send_text(MAV_SEVERITY_INFO, "send_rpy_uart is running.!!");
+
+    AP_HAL::UARTDriver *uart = hal.serial(3);
+    if (uart == nullptr) {
+        return;
+    }
+
+    static uint32_t last_send = 0;
+    if (millis() - last_send < 500) {
+        return;
+    }
+    last_send = millis();
+    // float roll, pitch, yaw;
+    float roll = ahrs.get_roll_deg();
+    float pitch = ahrs.get_pitch_deg();
+    float yaw = ahrs.get_yaw_deg();
+    
+    char msg[64];
+    snprintf(msg, sizeof(msg),"Roll %.2f, Pitch %.2f, yaw %.2f\r\n", roll, pitch, yaw);
+    gcs().send_text(MAV_SEVERITY_INFO, "%s", msg);
+
+    if (len >0){
+        uart->write((const unit8_t*)msg, (unit32_t)len);
+    }
+
+    // uart->write((uint8_t*)msg, strlen(msg));
+    gcs().send_text(MAV_SEVERITY_INFO, "RPY send via UART")
+}
+
+
+//CUSTOM_FILE
+// void Copter::send_alt_gcs(){
+
+//     float alt;
+//     if (ahrs.get_relative_position_D(alt)){
+//         alt = -alt;
+//         char msg[50];
+//         snprintf(msg, sizeof(msg), "ALT:%.2f m ",  alt );
+//         gcs().send_text(MAV_SEVERITY_INFO,msg);
+
+//     }
+// }
+
+// void Copter::send_alt_gcs()
+// {
+//     float h = 0.0f;
+//     ahrs.get_relative_position_D_home(h);
+//     float alt = -h;
+//     char msg[50];
+//     snprintf(msg, sizeof(msg), "ALT: %.2f m", alt);
+//     gcs().send_text(MAV_SEVERITY_INFO, "%s", msg);
+// }
+
+// void Copter::height_check()
+// {
+//     float h = 0.0f;
+//     ahrs.get_relative_position_D_home(h);
+//     float alt = -h;
+//     char msg[50];
+//     if(alt>10.0){
+//         snprintf(msg, sizeof(msg),"EXCEEDED_10m");
+//         gcs().send_text(MAV_SEVERITY_INFO,"%s",msg);
+//     }
+// }
+
 
 // update_batt_compass - read battery and compass
 // should be called at 10hz
@@ -724,6 +797,9 @@ void Copter::twentyfive_hz_logging()
 // three_hz_loop - 3hz loop
 void Copter::three_hz_loop()
 {
+    //changes
+    send_rpy_uart();
+
     // check if we've lost contact with the ground station
     failsafe_gcs_check();
 
@@ -762,6 +838,13 @@ uint32_t Copter::ap_value() const
 // one_hz_loop - runs at 1Hz
 void Copter::one_hz_loop()
 {
+    //changes
+    // send_alt_gcs();
+    // height_check();
+    alt_monitor.send_alt_gcs();
+    alt_monitor.height_check();
+    
+
 #if HAL_LOGGING_ENABLED
     if (should_log(MASK_LOG_ANY)) {
         Log_Write_Data(LogDataID::AP_STATE, ap_value());

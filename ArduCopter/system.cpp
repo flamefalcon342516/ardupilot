@@ -15,6 +15,11 @@ static void failsafe_check_static()
 
 void Copter::init_ardupilot()
 {
+    
+    //MODIFICATION
+    alt_monitor.init(ahrs, gcs());
+
+
     // init winch
 #if AP_WINCH_ENABLED
     g2.winch.init();

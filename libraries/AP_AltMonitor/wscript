@@ -1,0 +1,11 @@
+def build(bld):
+    bld.ap_library(
+        name='AP_AltMonitor',
+        source=[
+            'AP_AltMonitor.cpp',
+        ],
+        use=[
+            'AP_AHRS',
+            'GCS_MAVLink',
+        ],
+    )
